@@ -1,38 +1,79 @@
-# Oriole (COMP 426 – A05)
+# Ratefolio · COMP 426 final project
 
-A social media app built with [Next.js](https://nextjs.org) (App Router), [Supabase](https://supabase.com), [Drizzle ORM](https://orm.drizzle.team), [tRPC](https://trpc.io), and [shadcn/ui](https://ui.shadcn.com).
+A full-stack social journal for books, movies, television, and games. Built with Next.js App Router, React, TypeScript, Supabase Auth, PostgreSQL, and a REST API consumed asynchronously with `fetch`.
 
-## Getting Started
+## Run locally
+
+Requires Node 20.9+ and npm. Dependencies are already installed in this checkout.
 
 ```bash
 npm install
-npx drizzle-kit push   # create the tables in your Supabase database
-npm run dev            # http://localhost:3000
+npm run dev
 ```
 
-Copy `.env.example` to `.env` and fill in the values from your Supabase project first.
+Open http://localhost:3000. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` (or use the existing `.env`). Also set the server-only `DATABASE_URL` to your existing Supabase PostgreSQL pooler connection. No service-role key is needed. Never commit secrets.
 
-## Project Structure
+The application is connected to the existing eight-table Supabase database. Drizzle configuration loads the private DATABASE_URL from .env.local or .env and limits synchronization to the eight application tables in the public schema. The schema preserves existing identities, indexes, constraints, and RLS policies.
 
-| Path | What it is |
+To review and explicitly synchronize the schema:
+
+```bash
+npx drizzle-kit push --explain
+npx drizzle-kit push
+```
+
+The verified push reported **No changes detected** because the tables already exist and match the local definitions. Builds and tests never run migrations or seed data. Using mutation forms writes application data to the configured database.
+
+## Features
+
+- Public catalog with title search, type filters, sorting, and pagination.
+- Authenticated media creation, duplicate detection, and creator-only editing.
+- One 1–10 rating and review per user per media; edit/delete your review.
+- Likes and comments; edit/delete your own comments.
+- Profiles with bios, avatar URLs, review history, follows, and visible lists.
+- Following feed with pagination.
+- Public/private custom, backlog, in-progress, and completed lists.
+- Signup/login/logout with session cookies and email confirmation support.
+- Responsive layouts, keyboard focus, and loading, empty, and error states.
+
+Ratings use **10 = best** and **1 = worst**. A post is a review linked to media, avoiding a redundant posts table.
+
+## Code map
+
+| Path | Purpose |
 | --- | --- |
-| `app/layout.tsx` | Root layout (theme, tRPC provider, header) |
-| `app/page.tsx` → `app/home-page.tsx` | Home feed (`/`) |
-| `app/login/page.tsx`, `app/signup/page.tsx` | Authentication pages |
-| `app/profile/[id]/` | Profile page (`/profile/:id`) |
-| `app/post/[id]/` | Single post page (`/post/:id`) |
-| `app/testing/page.tsx` | Scratch page for testing API calls |
-| `app/api/trpc/[trpc]/route.ts` | tRPC API endpoint |
-| `server/api/routers/` | tRPC procedures (`posts.ts`, `profiles.ts`) |
-| `server/db/schema.ts` | Drizzle table definitions |
-| `server/db/relations.ts` | Drizzle relations (`defineRelations`) |
-| `server/models/` | Zod input/output models (do not modify) |
-| `proxy.ts` | Refreshes the Supabase session on each request |
+| `app/page.tsx` | Discover catalog |
+| `app/media/[id]/`, `app/media/new/` | Media details, reviews, and creation |
+| `app/profile/[id]/`, `app/people/`, `app/feed/` | Community and following |
+| `app/lists/`, `app/settings/` | Collections and profile editing |
+| `app/login/`, `app/signup/` | Authentication |
+| `app/api/[...path]/route.ts` | REST endpoints, validation, ownership |
+| `components/media/` | Typed asynchronous data and feature components |
+| `server/db/schema.ts` | Drizzle schema aligned with the existing tables; no automatic sync |
+| `tests/api.test.cjs` | Isolated tests; no network or database writes |
 
-Each protected route has a small **Server Component** (`page.tsx`) that checks that the user is logged in and then renders an interactive **Client Component** (marked `"use client"`) that uses React hooks and tRPC.
+The old starter tRPC endpoint returns 410; the application uses REST throughout.
 
-## Learn More
+## Verification
 
-- [Next.js App Router documentation](https://nextjs.org/docs/app)
-- [Drizzle relational queries](https://orm.drizzle.team/docs/rqb-v2)
-- [tRPC React Query integration](https://trpc.io/docs/client/react)
+```bash
+npm test
+npm run typecheck
+npm run build
+```
+
+API tests inject mocked Auth and PostgreSQL transports into the actual route handler. They verify access checks, validation, ownership, forged authorship, self-follow prevention, duplicate handling, and aggregates. Authenticated integration writes were not performed on the remote database.
+
+Signup depends on the existing profile-creation trigger. Data access uses the server-only PostgreSQL connection because the existing Supabase Data API roles lack table grants. Every sensitive endpoint checks session identity and ownership, and list reads explicitly enforce public/owner visibility. No database grants or policies were changed.
+
+The local `next dev` command printed a dependency security advisory and exited. Address the Next.js security update before publishing. The production preview uses `npm run build` followed by `npm start`.
+
+## Submission documents
+
+- [Project overview](docs/PROJECT.md)
+- [Database schema and relationships](docs/DATABASE.md)
+- [REST API reference](docs/API.md)
+- [Showcase guide](docs/SHOWCASE.md)
+- [Vercel deployment](docs/DEPLOYMENT.md)
+
+Deployment has intentionally not been performed under the local-only instruction. Vercel publication remains a course requirement.
